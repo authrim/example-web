@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "npx serve .",
-    "deploy": "npx wrangler deploy"
+    "deploy": "npx wrangler deploy",
+    "test": "node --test test/*.test.js",
+    "test:browser": "node --test test/browser.test.mjs"
   }
 }

@@ -1,34 +1,28 @@
-// ★ Authrim Configuration File
-// Copy this file to config.js and set your values
-
+// Copy this file to config.js. These are public application settings, never client secrets.
 window.AUTHRIM_CONFIG = {
-  // Authrim tenant URL
-  // e.g., 'https://your-tenant.authrim.com'
-  issuer: 'https://your-tenant.authrim.com',
+  issuer: "https://your-tenant.authrim.com",
+  clientId: "your-client-id",
+  profile: "token",
+  scopes: ["openid", "profile", "email"],
 
-  // Client ID (get from Authrim dashboard)
-  // e.g., 'abc123xyz456'
-  clientId: 'your-client-id',
+  // All pages share this policy. Memory-only storage is lost on an HTML page navigation.
+  storage: { storage: "sessionStorage" },
 
-  // Browser SDK profile. Vanilla browser examples use token + DPoP explicitly.
-  profile: 'token',
+  // redirectUri defaults to callback.html next to the current page (including a deployment subpath).
+  // resource: 'https://api.example.com',
+  // audience: 'https://api.example.com',
+  // checkResource: 'https://auth.example.com',
 
-  // Optional tenant discovery. Point issuer at the common-entry host when enabled.
+  // Top-level prompt=none SSO is optional. The SSO button always starts hosted authorization.
+  enableSSO: false,
   tenantDiscovery: {
     enabled: false,
     // commonEntryUrl: 'https://auth.example.com',
   },
-
-  // Diagnostic logger options (optional)
   diagnostic: {
-    enabled: false,              // Enable diagnostic logging
-    collectLogs: true,           // Collect logs in memory
-    maxLogs: 1000,               // Maximum logs to collect
-    sendToServer: false,         // Send logs to server (optional)
-    // serverUrl: 'https://your-tenant.authrim.com',
+    enabled: false,
+    collectLogs: true,
+    maxLogs: 1000,
+    sendToServer: false,
   },
-
-  // OAuth scopes (optional) - string (space-separated) or array
-  // scopes: 'openid profile email',
-  // scopes: ['openid', 'profile', 'email'],
 };

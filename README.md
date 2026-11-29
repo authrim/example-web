@@ -1,208 +1,96 @@
 # Authrim Web SDK Example
 
-A Vanilla JavaScript sample application using the `@authrim/web` SDK. Loads the SDK via CDN, no build step required.
+A Vanilla JavaScript example for **@authrim/web 0.2.0** (Core 0.2.3). The SDK is loaded from a pinned CDN URL. There is no application build step.
 
-## Demo Features
+## Quick start
 
-- **Passkey Authentication**: Login and signup with biometrics or security keys
-- **Email Code Authentication**: Login with one-time code sent to email
-- **Social Login**: Login with Google, GitHub, or Apple
-- **Token Session Profile**: Browser token profile with DPoP support via `@authrim/web`
-- **Session Management**: Check login status, view profile, logout
-
-## Quick Start
-
-### 1. Setup Configuration
-
-Copy `config.example.js` to `config.js` and set the values from your Authrim dashboard.
-
-```bash
+```sh
 cp config.example.js config.js
+npm run dev
 ```
 
-Then edit `config.js`:
+Set the public issuer and client ID in `config.js`:
 
-```javascript
+```js
 window.AUTHRIM_CONFIG = {
-  issuer: 'https://your-tenant.authrim.com',
-  clientId: 'your-client-id',
-  profile: 'token',
-  // scopes: 'openid profile email',
+  issuer: "https://your-tenant.authrim.com",
+  clientId: "your-client-id",
+  profile: "token",
+  scopes: ["openid", "profile", "email"],
+  storage: { storage: "sessionStorage" },
 };
 ```
 
-### 2. Run Locally
+Open the local URL printed by the server. Register its exact `callback.html` URL and origin in Authrim. The default callback is resolved relative to the current page, so deployments under a path such as `/demo/` also work.
 
-```bash
-# Using npx serve
-npx serve .
+Use a public browser client with DPoP enabled. Do not add a client secret. PKCE S256, state, nonce, and DPoP proofs/keys are managed by the SDK; no manual nonce or verifier is needed. Every page uses `js/auth.js` so scopes, API resources and storage remain consistent.
 
-# Or use VSCode Live Server extension
+This multiple-page example explicitly uses sessionStorage to retain the token session across login, callback, home, profile and reload. SDK applications otherwise default to memory. DPoP CryptoKeys remain non-extractable in IndexedDB. This is a token-profile example: Cookie sessions and FAPI require a confidential backend and the corresponding SDK/backend integration.
+
+## Login methods and the current service Flow
+
+Enable Login Runtime and publish/assign the login and registration Flows in the Admin Console. This example reads the current `/api/v1/login/interactions/*` contract through `auth.flow`; it does not use the legacy `/api/flow/*` engine or the old tenant-wide authentication-method list.
+
+- Simple authentication-only Flows offer their configured Passkey, email-code and provider methods.
+- Passkey signup explicitly loads the separate registration Flow before requesting credentials.
+- Email-code attempts resume after reload. If verification succeeded but token exchange failed, **Complete Sign In** retries the exchange without resubmitting the OTP. **Change Email Address** clears the old pending attempt and starts a new Flow.
+- The fixed form delegates multiple screens, consent, custom fields and Human Verification to **Continue with Authrim**. This starts the hosted authorization entry point. `redirectUri` is the OAuth callback, not the page shown after login.
+
+The server still enforces the service policy. This example does not automatically accept consent or submit fields it cannot render. For a custom multi-screen Cookie UI, use the [SDK service-flow example](https://github.com/authrim/js-web/tree/main/examples/service-flow) with its same-origin backend proxy.
+
+Social redirects use `auth.social.handleCallback()` for both `code` and the default SSO `handoff_token`. Provider state and PKCE are SDK-managed; provider scopes are configured on Authrim. Application scopes belong in the shared top-level configuration. The callback page also forwards Social popup state/artifacts to the originating SDK window. OAuth popup/iframe callback pages are outside this redirect-based example.
+
+## Session and errors
+
+The SDK returns `{ data, error }`. An object returned by `session.isAuthenticated()` is not a boolean: read `data` after checking `error`. The shared `requireData` helper does that and keeps structured error details.
+
+`session.get()` uses standard UserInfo with the shared DPoP transport. Its user ID is the authenticated `sub`, including pairwise subjects. The normalized user exposes `emailVerified`; a token session has no managed session ID. User creation time is shown only if supplied by the server.
+
+Session outages and errors returned by `signOut()` are displayed as errors. In token mode, server logout notification is best effort: successful local cleanup does not guarantee that the IdP cookie or other sessions were revoked. Top-level silent SSO can be enabled with `enableSSO: true`; it is off by default. Signing out suppresses another automatic SSO attempt so the existing IdP cookie cannot immediately sign the user back in.
+
+For APIs, add `resource`/`allowedOrigins` to the shared configuration and use `auth.fetch()`. If an API-targeted token needs exchanging for UserInfo, allow the issuer's UserInfo resource in the client's token exchange policy. Authorization snapshots (`auth.authorization.get()`) are for display; services must validate tokens/DPoP and enforce RBAC/ABAC/ReBAC through the configured Check contract.
+
+## Pages
+
+| File                | Purpose                                                                                |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| `index.html`        | Session/user information, SSO authorization, sign-out, setup URLs                      |
+| `login.html`        | Published Flow methods, Passkey/signup, email-code recovery, Social redirects          |
+| `callback.html`     | Silent SSO, OAuth and Social callback completion                                       |
+| `profile.html`      | UserInfo and normalized session details                                                |
+| `js/auth.js`        | Shared SDK configuration, result handling, callback routing and fixed-form eligibility |
+| `config.example.js` | Public configuration template                                                          |
+
+`config.js` is application-owned. Update it for your tenant; issuer/client IDs are public settings. SDK 0.2.0 and the matching server contract must be available before deploying this example.
+
+## Diagnostic logging
+
+Set `diagnostic.enabled: true` in `config.js`. The shared initializer attaches the diagnostic logger to the SDK. Inspect or download logs with:
+
+```js
+window.AUTHRIM_DIAGNOSTIC_LOGGER?.getLogs();
+window.AUTHRIM_DIAGNOSTIC_LOGGER?.downloadLogs();
 ```
 
-### 3. Open in Browser
+## Verification
 
-Navigate to `http://localhost:3000` (or your Live Server URL).
-
-## Deploy to Cloudflare Workers Static Assets
-
-### Method 1: Git Integration
-
-1. Fork this repository to your GitHub account
-2. Edit `config.js` with your issuer and clientId
-3. Commit and push changes
-4. Log in to the Cloudflare dashboard
-5. Create a Workers static assets project from your repository
-6. Select your forked repository
-7. Build settings:
-   - **Framework preset**: None
-   - **Build command**: (leave empty)
-   - **Build output directory**: `/` or `.`
-8. Click "Save and Deploy"
-
-### Method 2: Wrangler Deploy
-
-1. Download this repository
-2. Edit `config.js`
-3. Deploy with Wrangler:
-
-```bash
-npx wrangler deploy
+```sh
+npm test
 ```
 
-## File Structure
+The dependency-free Node tests cover shared configuration, result/error handling and service Flow method visibility. For browser regressions, build the sibling `js-web` checkout and use the Playwright installation from the sibling Authrim repository:
 
-```
-example-web/
-├── README.md          # This file
-├── config.example.js  # Configuration template
-├── config.js          # ★ Configuration file (must create from example)
-├── index.html         # Home page
-├── login.html         # Login page
-├── callback.html      # OAuth callback handler
-├── profile.html       # Profile page
-└── css/
-    └── style.css      # Stylesheet
+```sh
+npm run test:browser
 ```
 
-## Page Descriptions
+`AUTHRIM_WEB_BUNDLE` and `PLAYWRIGHT_MODULE` can override those two local file paths. Chromium must already be installed for that Playwright installation. This adds no application runtime dependency or build requirement.
 
-### index.html (Home)
+The browser tests load the real SDK and real example pages; the authentication server responses are local fixtures. They cover callback → home → profile navigation, reload, wrong OTP/retry, token-exchange recovery, Social redirect/popup code/handoff, logout and UserInfo failures, hosted delegation, and Passkey signup/login through a virtual WebAuthn authenticator. They do not contact a live Authrim tenant or external IdP.
 
-- Checks login status
-- When logged out: Shows link to login page
-- When logged in: Shows user info and link to profile
+## Deployment
 
-### login.html (Login)
-
-- Passkey login/signup
-- Email code authentication (2-step: email input → code input)
-- Social login (Google, GitHub, Apple)
-
-### callback.html (Callback)
-
-- Handles social login callback
-- Redirects to home on success
-- Shows error message on failure
-
-### profile.html (Profile)
-
-- Requires authentication (redirects if not logged in)
-- Displays detailed user information
-- Shows session information
-- Logout functionality
-
-## Authrim Configuration
-
-In your Authrim Admin panel, configure the following:
-
-- **Client ID**: Set in `config.js` as `clientId`
-- **Allowed Redirect URIs**: Add your deployment URL
-  - e.g., `https://your-app.example.workers.dev/callback.html`
-- **Allowed Origins**: Add your deployment origin
-  - e.g., `https://your-app.example.workers.dev`
-
-## Technical Specifications
-
-- **SDK**: [@authrim/web](https://www.npmjs.com/package/@authrim/web)
-- **CDN**: unpkg (`https://unpkg.com/@authrim/web@latest/dist/authrim-web.umd.global.js`)
-- **Supported Browsers**: Chrome, Firefox, Safari, Edge (latest versions)
-- **No Framework Required**: Vanilla JavaScript only
-
-## Diagnostic Logging (Optional)
-
-To enable diagnostic logging for debugging or OIDF conformance testing:
-
-### 1. Enable in Configuration
-
-Edit `config.js` and set diagnostic options:
-
-```javascript
-window.AUTHRIM_CONFIG = {
-  issuer: 'https://your-tenant.authrim.com',
-  clientId: 'your-client-id',
-
-  diagnostic: {
-    enabled: true,
-    collectLogs: true,
-    sendToServer: false,  // Set to true to send logs to server
-  }
-};
-```
-
-### 2. View Logs in Console
-
-Open browser console and run:
-
-```javascript
-window.AUTHRIM_DIAGNOSTIC_LOGGER?.getLogs()
-```
-
-### 3. Download Logs
-
-To download logs as JSON file:
-
-```javascript
-window.AUTHRIM_DIAGNOSTIC_LOGGER?.downloadLogs()
-```
-
-### 4. Send Logs to Server (Optional)
-
-To automatically send logs to the server for analysis:
-
-```javascript
-window.AUTHRIM_CONFIG = {
-  // ... other config
-  diagnostic: {
-    enabled: true,
-    collectLogs: true,
-    sendToServer: true,
-    serverUrl: 'https://your-tenant.authrim.com',
-  }
-};
-```
-
-**Note**: example-web is a public client and does not require `clientSecret`.
-
-## Troubleshooting
-
-### "Please configure issuer and clientId in config.js" message appears
-
-Edit `config.js` and set your actual Authrim tenant URL and client ID
-
-### Passkey not working
-
-- Verify your browser supports WebAuthn
-- Ensure you're running on HTTPS (localhost is allowed as exception)
-
-### Social login not working
-
-- Verify social providers are enabled in your Authrim configuration
-- Check that redirect URIs are correctly configured
-
-### Callback errors
-
-- Ensure `callback.html` URL is included in the allowed redirect URIs
+Serve this directory as static assets, preserving its HTML files, `js/`, CSS and public `config.js`. HTTPS is required outside localhost for WebAuthn and DPoP storage. The existing `npm run deploy` command uses the repository's Wrangler configuration; deploying and configuring a backend are separate operations.
 
 ## License
 
