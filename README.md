@@ -1,6 +1,6 @@
 # Authrim Web SDK Example
 
-A Vanilla JavaScript example for **@authrim/web 0.2.0** (Core 0.2.3). The SDK is loaded from a pinned CDN URL. There is no application build step.
+A Vanilla JavaScript example for **@authrim/web 0.2.1** (Core 0.2.4). The SDK is loaded from a pinned CDN URL. There is no application build step.
 
 ## Quick start
 
@@ -33,10 +33,10 @@ Enable Login Runtime and publish/assign the login and registration Flows in the 
 
 - Simple authentication-only Flows offer their configured Passkey, email-code and provider methods.
 - Passkey signup explicitly loads the separate registration Flow before requesting credentials.
-- Email-code attempts resume after reload. If verification succeeded but token exchange failed, **Complete Sign In** retries the exchange without resubmitting the OTP. **Change Email Address** clears the old pending attempt and starts a new Flow.
+- Email-code attempts resume after reload. If verification succeeded but token exchange failed, **Complete Sign In** retries the exchange without resubmitting the OTP. Reloading resumes a completed Flow and returns to the home page when exchange recovery succeeds. **Change Email Address** clears the old pending attempt and starts a new Flow.
 - The fixed form delegates multiple screens, consent, custom fields and Human Verification to **Continue with Authrim**. This starts the hosted authorization entry point. `redirectUri` is the OAuth callback, not the page shown after login.
 
-The server still enforces the service policy. This example does not automatically accept consent or submit fields it cannot render. For a custom multi-screen Cookie UI, use the [SDK service-flow example](https://github.com/authrim/js-web/tree/main/examples/service-flow) with its same-origin backend proxy.
+The server still enforces the service policy. This example does not automatically accept consent or submit fields it cannot render. For a custom multi-screen token or Cookie UI, use the [SDK service-flow example](https://github.com/authrim/js-web/tree/main/examples/service-flow) with its same-origin backend proxy.
 
 Social redirects use `auth.social.handleCallback()` for both `code` and the default SSO `handoff_token`. Provider state and PKCE are SDK-managed; provider scopes are configured on Authrim. Application scopes belong in the shared top-level configuration. The callback page also forwards Social popup state/artifacts to the originating SDK window. OAuth popup/iframe callback pages are outside this redirect-based example.
 
@@ -61,7 +61,7 @@ For APIs, add `resource`/`allowedOrigins` to the shared configuration and use `a
 | `js/auth.js`        | Shared SDK configuration, result handling, callback routing and fixed-form eligibility |
 | `config.example.js` | Public configuration template                                                          |
 
-`config.js` is application-owned. Update it for your tenant; issuer/client IDs are public settings. SDK 0.2.0 and the matching server contract must be available before deploying this example.
+`config.js` is application-owned. Update it for your tenant; issuer/client IDs are public settings. SDK 0.2.1 and the matching server contract must be available before deploying this example.
 
 ## Diagnostic logging
 

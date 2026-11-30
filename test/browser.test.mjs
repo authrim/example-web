@@ -203,7 +203,79 @@ async function fixture(options = {}) {
           };
           state.flows.set(id, flow);
         }
-        return json({ ...flow, resumed: !!body.resume_interaction_id });
+        const authentication =
+          flow.interaction.state === "completed" &&
+          req.headers["x-authrim-flow-authorization"] === flow.authorization
+            ? {
+                direct_auth_artifact: "final-" + flow.interaction.id,
+                expires_in: 60,
+              }
+            : undefined;
+        return json({
+          ...flow,
+          authorization: undefined,
+          authentication,
+          resumed: !!body.resume_interaction_id,
+        });
+      }
+      const flowRequest = path.match(
+        /^\/api\/v1\/login\/interactions\/([^/]+)\/(authenticate|submit)$/,
+      );
+      if (flowRequest) {
+        const flow = state.flows.get(flowRequest[1]);
+        assert.ok(flow);
+        assert.equal(body.contract_hash, flow.contract_hash);
+        assert.equal(body.signature, flow.signature);
+        assert.ok(req.headers.dpop);
+        if (flowRequest[2] === "authenticate") {
+          assert.equal(body.client_id, clientId);
+          assert.match(body.code_verifier, /^[A-Za-z0-9._~-]{43,128}$/);
+          assert.match(
+            body.direct_auth_artifact,
+            /^(email|passkey|social)-artifact$/,
+          );
+          flow.authorization = "flow_auth:" + flow.interaction.id;
+          return json({
+            flow_authorization: flow.authorization,
+            expires_in: 600,
+          });
+        }
+        assert.equal(
+          req.headers["x-authrim-flow-authorization"],
+          flow.authorization,
+        );
+        const current = flow.contract.ui.steps.find(
+          (step) => step.id === flow.interaction.current_step_id,
+        );
+        assert.equal(body.step_id, current.id);
+        if (current.id === "auth") {
+          assert.ok(
+            current.config.output_handles.includes(body.selected_handle),
+          );
+          flow.interaction.current_step_id = "complete";
+          flow.interaction.current_visit_id = "visit-2";
+          return json({
+            interaction: flow.interaction,
+            step: flow.contract.ui.steps.at(-1),
+            completed: false,
+            output: null,
+          });
+        }
+        assert.equal(current.id, "complete");
+        flow.interaction.state = "completed";
+        flow.interaction.current_step_id = null;
+        flow.interaction.current_visit_id = null;
+        flow.output = { action: "continue_protocol" };
+        return json({
+          interaction: flow.interaction,
+          step: null,
+          completed: true,
+          output: flow.output,
+          authentication: {
+            direct_auth_artifact: "final-" + flow.interaction.id,
+            expires_in: 60,
+          },
+        });
       }
       if (path.endsWith("/passkey/signup/start")) {
         assert.equal(
@@ -304,6 +376,16 @@ async function fixture(options = {}) {
         });
       }
       if (path === "/token") {
+        if (
+          body.get("grant_type") ===
+          "urn:authrim:params:oauth:grant-type:direct-auth-finish"
+        ) {
+          const flow = state.flows.get(
+            String(body.get("direct_auth_artifact")).replace(/^final-/, ""),
+          );
+          assert.ok(flow);
+          assert.equal(flow.interaction.state, "completed");
+        }
         if (state.tokenFailures > 0) {
           state.tokenFailures--;
           return json(
@@ -413,7 +495,7 @@ async function fixture(options = {}) {
   const context = await browser.newContext();
   context.setDefaultTimeout(10000);
   context.setDefaultNavigationTimeout(10000);
-  await context.route("https://unpkg.com/@authrim/web@0.2.0/**", (route) =>
+  await context.route("https://unpkg.com/@authrim/web@0.2.1/**", (route) =>
     route.fulfill({ contentType: "text/javascript", body: bundle }),
   );
   const page = await context.newPage();
@@ -507,25 +589,29 @@ test("email reload, wrong-code retry and page navigation use real SDK session st
   }
 });
 
-test("an uncertain token exchange resumes after reload without consuming OTP again", async () => {
-  const f = await fixture({ tokenFailures: 1 });
-  try {
-    await f.goto("login");
-    await f.page.locator("#email-input").fill("user@example.com");
-    await f.page.locator("#send-code-btn").click();
-    await f.page.locator("#code-step").waitFor({ state: "visible" });
-    await f.page.locator("#code-input").fill("123456");
-    await f.page.locator("#verify-code-btn").click();
-    await f.page.locator("#status.status-error").waitFor({ state: "visible" });
-    await f.page.reload();
-    await f.page.getByRole("button", { name: "Complete Sign In" }).click();
-    await f.page.waitForURL("**/demo/index.html");
-    await f.page.locator("#logged-in").waitFor({ state: "visible" });
-    assert.equal(f.state.verifications, 1);
-  } finally {
-    await f.close();
-  }
-});
+for (const reload of [true, false])
+  test(`an uncertain token exchange resumes ${reload ? "after reload" : "on retry"} without consuming OTP again`, async () => {
+    const f = await fixture({ tokenFailures: 1 });
+    try {
+      await f.goto("login");
+      await f.page.locator("#email-input").fill("user@example.com");
+      await f.page.locator("#send-code-btn").click();
+      await f.page.locator("#code-step").waitFor({ state: "visible" });
+      await f.page.locator("#code-input").fill("123456");
+      await f.page.locator("#verify-code-btn").click();
+      await f.page
+        .locator("#status.status-error")
+        .waitFor({ state: "visible" });
+      if (reload) await f.page.reload();
+      else
+        await f.page.getByRole("button", { name: "Complete Sign In" }).click();
+      await f.page.waitForURL("**/demo/index.html");
+      await f.page.locator("#logged-in").waitFor({ state: "visible" });
+      assert.equal(f.state.verifications, 1);
+    } finally {
+      await f.close();
+    }
+  });
 
 for (const socialCode of [false, true])
   test(

@@ -96,6 +96,11 @@ async function main() {
       return;
     }
     await loginFlow();
+    // Resuming a completed Flow may finish a previously interrupted token exchange.
+    if (requireData(await auth.session.isAuthenticated())) {
+      location.replace(new URL("index.html", location.href));
+      return;
+    }
     const pending = auth.emailCode.getPendingVerification();
     if (pending) {
       showCode(pending);
