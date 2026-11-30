@@ -146,6 +146,15 @@ async function fixture(options = {}) {
       }
       if (path === "/api/v1/login/interactions/start") {
         let flow = state.flows.get(body.resume_interaction_id);
+        if (body.resume_interaction_id && !flow)
+          return json(
+            {
+              error: "interaction_not_found",
+              error_description: "Flow interaction was not found or expired",
+              error_code: "AR_FLOW_RUNTIME_ERROR",
+            },
+            404,
+          );
         if (!flow) {
           const id = "flow-" + (state.flows.size + 1),
             kind = body.flow_kind ?? "login";
@@ -497,7 +506,7 @@ async function fixture(options = {}) {
   const context = await browser.newContext();
   context.setDefaultTimeout(10000);
   context.setDefaultNavigationTimeout(10000);
-  await context.route("https://unpkg.com/@authrim/web@0.2.1/**", (route) =>
+  await context.route("https://unpkg.com/@authrim/web@0.2.2/**", (route) =>
     route.fulfill({ contentType: "text/javascript", body: bundle }),
   );
   const page = await context.newPage();
@@ -545,6 +554,32 @@ test("logged-out login stays on the page and follows passkey-only service policy
     assert.equal(await f.page.locator("#email-step").isVisible(), false);
     assert.equal(await f.page.locator(".social-buttons").isVisible(), false);
     assert.equal(await f.page.locator("#passkey-login-btn").isVisible(), true);
+  } finally {
+    await f.close();
+  }
+});
+
+test("expired stored interactions restart only the RP's configured Flow on reload", async () => {
+  const f = await fixture({ handles: ["passkey"] });
+  try {
+    await f.goto("login");
+    await f.page.waitForFunction(
+      () => !document.querySelector("#passkey-login-btn").disabled,
+    );
+    f.state.flows.clear();
+    await f.page.reload();
+    await f.page.waitForFunction(
+      () => !document.querySelector("#passkey-login-btn").disabled,
+    );
+    assert.equal(await f.page.locator("#status").isVisible(), false);
+    const starts = f.state.requests.filter((r) =>
+      r.path.endsWith("/interactions/start"),
+    );
+    assert.equal(starts.length, 3);
+    assert.ok(starts[1].body.resume_interaction_id);
+    assert.equal(starts[2].body.flow_kind, "login");
+    assert.equal(starts[2].body.client_id, "example-client");
+    assert.equal(starts[2].body.resume_interaction_id, undefined);
   } finally {
     await f.close();
   }
