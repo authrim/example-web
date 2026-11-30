@@ -1,6 +1,6 @@
 # Authrim Web SDK Example
 
-A Vanilla JavaScript example for **@authrim/web 0.2.1** (Core 0.2.4). The SDK is loaded from a pinned CDN URL. There is no application build step.
+A Vanilla JavaScript example for **@authrim/web 0.2.2** (Core 0.2.5). The SDK is loaded from a pinned CDN URL. Expired saved Flow interactions are cleared on reload, then this example explicitly starts the RP's assigned login Flow. There is no application build step.
 
 ## Quick start
 
@@ -63,7 +63,7 @@ For APIs, add `resource`/`allowedOrigins` to the shared configuration and use `a
 | `js/auth.js`        | Shared SDK configuration, result handling, callback routing and fixed-form eligibility |
 | `config.example.js` | Public configuration template                                                          |
 
-`config.js` is application-owned. Update it for your tenant; issuer/client IDs are public settings. SDK 0.2.1 and the matching server contract must be available before deploying this example.
+`config.js` is application-owned. Update it for your tenant; issuer/client IDs are public settings. SDK 0.2.2 and the matching server contract must be available before deploying this example.
 
 ## Diagnostic logging
 
