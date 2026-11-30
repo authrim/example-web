@@ -22,6 +22,13 @@ export function sdkOptions(config, pageUrl) {
   return {
     ...options,
     profile: "token",
+    // This example reads UserInfo. Bind its access token target at authorization start,
+    // while preserving explicitly configured API resource/audience settings.
+    resource:
+      options.resource ??
+      (options.audience === undefined
+        ? options.issuer.replace(/\/+$/, "")
+        : undefined),
     redirectUri: options.redirectUri ?? new URL("callback.html", pageUrl).href,
     silentLoginRedirectUri:
       options.silentLoginRedirectUri ?? new URL("callback.html", pageUrl).href,

@@ -23,6 +23,8 @@ window.AUTHRIM_CONFIG = {
 
 Open the local URL printed by the server. Register its exact `callback.html` URL and origin in Authrim. The default callback is resolved relative to the current page, so deployments under a path such as `/demo/` also work.
 
+This UserInfo example explicitly requests the issuer as its access-token resource from authorization start. Set `resource` or `audience` in `config.js` when targeting an API instead; that configured target is preserved.
+
 Use a public browser client with DPoP enabled. Do not add a client secret. PKCE S256, state, nonce, and DPoP proofs/keys are managed by the SDK; no manual nonce or verifier is needed. Every page uses `js/auth.js` so scopes, API resources and storage remain consistent.
 
 This multiple-page example explicitly uses sessionStorage to retain the token session across login, callback, home, profile and reload. SDK applications otherwise default to memory. DPoP CryptoKeys remain non-extractable in IndexedDB. This is a token-profile example: Cookie sessions and FAPI require a confidential backend and the corresponding SDK/backend integration.

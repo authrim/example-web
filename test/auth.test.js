@@ -38,6 +38,22 @@ test("all pages use the same explicit storage and subpath callback", () => {
     assert.equal(options.silentLoginRedirectUri, options.redirectUri);
   }
 });
+test("UserInfo has an explicit issuer resource without overriding an API target", () => {
+  assert.equal(sdkOptions(config, page).resource, config.issuer);
+  assert.equal(
+    sdkOptions({ ...config, issuer: config.issuer + "/" }, page).resource,
+    config.issuer,
+  );
+  assert.equal(
+    sdkOptions({ ...config, resource: "https://api.example.com" }, page)
+      .resource,
+    "https://api.example.com",
+  );
+  assert.equal(
+    sdkOptions({ ...config, audience: "service-api" }, page).resource,
+    undefined,
+  );
+});
 test("scopes and API configuration are shared without passing application-only options", () => {
   const options = sdkOptions(
     {
