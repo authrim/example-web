@@ -127,6 +127,7 @@ async function fixture(options = {}) {
         assert.ok(state.nonce);
         assert.equal(url.searchParams.get("code_challenge_method"), "S256");
         assert.equal(url.searchParams.get("scope"), "openid profile email");
+        assert.equal(url.searchParams.get("resource"), issuer);
         const target = new URL(url.searchParams.get("redirect_uri"));
         assert.equal(target.pathname, "/demo/callback.html");
         if (options.noSsoSession && url.searchParams.get("prompt") === "none") {
@@ -396,6 +397,7 @@ async function fixture(options = {}) {
             503,
           );
         }
+        assert.equal(body.get("resource"), issuer);
         assert.ok(req.headers.dpop);
         const header = JSON.parse(
           Buffer.from(req.headers.dpop.split(".")[0], "base64url"),
